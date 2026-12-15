@@ -2,6 +2,8 @@
 __pycache__/
 *.py[codz]
 *$py.class
+*.duckdb
+*.duckdb.wal
 
 # C extensions
 *.so
