@@ -4,4 +4,5 @@ SELECT
     base_currency,
     currency AS currency_code,
     rate
-FROM stg_kurs;
+FROM stg_kurs
+WHERE rate_date <> DATE '2026-06-10';
