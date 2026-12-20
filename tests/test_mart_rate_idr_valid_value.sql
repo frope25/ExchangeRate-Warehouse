@@ -1,0 +1,1 @@
+SELECT * FROM mart_rate_idr WHERE idr_per_unit IS NULL OR idr_per_unit <= 0;
