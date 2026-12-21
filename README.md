@@ -158,6 +158,10 @@ Data period: 31 December 2025 to 11 December 2026.
 - **No scheduling**, and no validation of changes in the source schema.
 - **CI only runs on push, pull request or manually**, not on a schedule, so changes in the source data would go unnoticed.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ---
 # Exchange Rate Data Warehouse (Bahasa Indonesia)
 
@@ -315,3 +319,7 @@ Periode data: 31 Desember 2025 sampai 11 Desember 2026.
 - **Database dibangun ulang dari nol** setiap kali (belum inkremental). Tidak masalah pada 7.077 baris, tetapi tidak cocok untuk data besar.
 - **Tidak ada penjadwalan** dan tidak ada validasi terhadap perubahan skema sumber.
 - **CI hanya berjalan saat push, pull request, atau manual**, bukan terjadwal, sehingga perubahan pada sumber data tidak terpantau.
+
+## Lisensi
+
+MIT. Lihat [LICENSE](LICENSE).
