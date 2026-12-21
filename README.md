@@ -6,6 +6,14 @@ Data Warehouse berbasis DuckDB yang dibangun dari kurs referensi harian ECB deng
 
 Project ini dibuat untuk belajar pemodelan data, SQL analitik (window function), dan pengujian data.
 
+## Fitur Utama
+
+- **Pipeline satu perintah & CI otomatis:** `python build.py` membangun DuckDB dari nol dan menjalankan 9 tes kualitas data (keluar dengan kode `1` jika gagal), selaras dengan GitHub Actions.
+- **Pemisahan lapisan jelas:** Raw dan model inti (`dim_date`, `dim_currency`, `fct_rate`) berupa `TABLE`, sementara staging dan mart (`mart_rate_daily`, `mart_rate_idr`) berupa `VIEW`.
+- **Kalender bisnis TARGET terbawa ke dimensi:** `dim_date` menandai akhir pekan, hari penutupan TARGET, dan hari kerja aktif langsung dari `raw_target_closing_days`.
+- **Analitik deret waktu & kurs silang IDR:** Menghitung `prev_rate`, perubahan harian persentase, rata-rata bergerak 7 baris (`ma_7`), serta konversi `idr_per_unit` dengan penanganan `LEFT JOIN` agar baris hilang tetap terdeteksi.
+- **Keputusan SQL defensif:** Memakai `NOT EXISTS` (menghindari jebakan `NULL` pada `NOT IN`) dan tipe `DOUBLE` agar presisi kurs desimal tidak terpotong.
+
 ## Lapisan data
 
 | Lapisan | Objek | Fungsi |
@@ -89,33 +97,51 @@ Periode data: 31 Desember 2025 sampai 11 Desember 2026.
 ## Keputusan desain
 
 ### 1. DuckDB, bukan PostgreSQL
+
 **Keputusan:** Menggunakan DuckDB sebagai mesin Data Warehouse.
+
 **Alasan:** Merupakan database analitik yang berjalan langsung di dalam memori aplikasi (seperti Python atau R) tanpa perlu server terpisah, bukan transaksi. DuckDB menyimpan data per kolom dan memprosesnya dalam batch, sedangkan Postgres menyimpan per baris dan lebih cocok untuk aplikasi transaksional (OLTP). DuckDB cukup `pip install` tanpa server dan bisa membaca CSV langsung lewat SQL, sehingga project mudah dijalankan siapa pun.
+
 **Trade-Off:** Postgres jauh lebih umum di dunia kerja, dan DuckDB tidak dirancang untuk banyak pengguna yang mengeksekusi query ke file database yang sama pada waktu bersamaan.
 
 ### 2. View untuk staging dan mart, tabel untuk raw, dimensi, dan fakta
+
 **Keputusan:** `stg_kurs` dan kedua mart berupa VIEW; tabel raw, dimensi, dan fakta berupa TABLE.
+
 **Alasan:** View hanya menyimpan kueri, selalu mengikuti sumbernya, dan cocok untuk perubahan ringan serta data sekecil ini. Tabel menyimpan hasil, sehingga stabil dan cepat dibaca, cocok untuk hasil yang dipakai banyak kueri.
+
 **Trade-Off:** View dihitung ulang setiap dibaca, jika data jutaan baris atau dipakai dashboard, mart dipindah menjadi tabel. Tabel baru sempurna setelah `build.py` dijalankan lagi.
 
 ### 3. NOT EXISTS, bukan NOT IN
+
 **Keputusan:** Pencarian "yang tidak ada" di tes dan dimensi memakai `NOT EXISTS`.
+
 **Alasan:** Jika subkueri `NOT IN` berisi satu `NULL`, perbandingan menjadi "tidak diketahui" untuk semua baris, sehingga tes bisa mengembalikan 0 baris (lulus) padahal datanya bolong. `NOT EXISTS` tidak terpengaruh.
+
 **Trade-Off:** Sintaksnya lebih panjang.
 
 ### 4. LEFT JOIN pada `mart_rate_idr`
+
 **Keputusan:** Kurs ke rupiah dihitung dengan `LEFT JOIN` ke baris IDR.
+
 **Alasan:** Jika kurs IDR hilang pada suatu tanggal, baris sumber tetap ada dengan nilai `NULL`, sehingga tes nilai sehat menangkapnya. Uji mutasi membuktikannya: menghapus IDR pada 2026-06-10 membuat tes gagal dengan 28 baris.
+
 **Trade-Off:** Pengguna mart bisa menemukan nilai `NULL`.
 
 ### 5. DOUBLE untuk nilai kurs
+
 **Keputusan:** Kolom `rate` bertipe `DOUBLE`.
+
 **Alasan:** Nilai sumber berupa bilangan desimal hingga lima angka di belakang koma, dan `DOUBLE` menyimpannya tanpa terpotong. `CAST(... AS DECIMAL)` tanpa presisi di DuckDB menjadi `DECIMAL(18,3)` dan memotong 0,79268 menjadi 0,793, yang merusak perhitungan perubahan harian secara diam-diam.
+
 **Trade-Off:** `DOUBLE` adalah bilangan biner, kurang cocok untuk jumlah uang yang harus persis. `DECIMAL(18,6)` alternatifnya jika dibutuhkan.
 
 ### 6. Tes sebagai file SQL, diuji dengan mutasi
+
 **Keputusan:** Tiap tes berupa satu file `SELECT` di `tests/`.
+
 **Alasan:** Tes ikut tersimpan di Git dan dijalankan otomatis oleh `build.py` dan CI; build gagal (kode 1) jika ada tes yang menemukan baris bermasalah. Uji mutasi memastikan tiap tes benar-benar bisa gagal, dan cara ini menangkap beberapa tes yang salah tulis.
+
 **Trade-Off:** Uji mutasi masih manual, dan SQL yang error di satu file tes menghentikan seluruh build.
 
 ## Keterbatasan
